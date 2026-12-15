@@ -18,7 +18,15 @@
     "@types/firefox-webext-browser": "^143.0.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.11",
-    "web-ext": "^10.7.0"
+    "vitest": "^4.1.12",
+    "web-ext": "^10.10.0"
+  },
+  "overrides": {
+    "web-ext": {
+      "css-what": "8.1.0",
+      "multimatch": {
+        "minimatch": "11.0.13"
+      }
+    }
   }
 }

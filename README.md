@@ -34,6 +34,8 @@ Alternatively, open **about:debugging → This Firefox → Load Temporary Add-on
 
 For validation, install [Dagger](https://dagger.io) 1.0.0-beta.15 or later and its container engine, then run `dagger check --progress=report` for unit tests, type checking and AMO lint. See [AGENTS.md](AGENTS.md) for contribution rules.
 
+Development tooling's security overrides and compatibility checks are documented in [docs/dependencies.md](docs/dependencies.md).
+
 ## Release
 
 Follow the [release checks](docs/release.md) and [owner checklist](docs/distribution.md#owner-checklist). With AMO API credentials in `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`, run `npm run release minor` for the initial 0.1.0 release, or `npm run release` for a patch (also accepts `major`).

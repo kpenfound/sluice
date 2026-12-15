@@ -6,7 +6,7 @@ Firefox 142+ · Manifest V3. The [design](docs/design.md) defines the behavior.
 
 ## Install and use
 
-Install Sluice from **addons.mozilla.org (AMO)** once its listing is approved. Firefox delivers approved updates automatically. Confirm the new-tab replacement when Firefox asks; only one extension can own the new tab page at a time.
+Install the **Mozilla-signed `.xpi`** from an unlisted release: open **about:addons → gear menu → Install Add-on From File** and select it. Confirm the new-tab replacement when Firefox asks; only one extension can own the new tab page at a time. Install future signed versions the same way, without uninstalling, to preserve your data. Updates are manual; Sluice has no public AMO listing or automatic update service.
 
 - Start with one **Default** bucket. Rename it or add buckets in **Settings**.
 - Press **Alt+Shift+S** or click Sluice on a web page to queue it. Choose a bucket and a riffle: 24h, 72h, 1w or 1mo. Enter saves; the defaults are 72h and your last-used bucket.
@@ -17,7 +17,7 @@ Install Sluice from **addons.mozilla.org (AMO)** once its listing is approved. F
 
 Set Wash and Open launcher shortcuts in Firefox's **Add-ons Manager → gear menu → Manage Extension Shortcuts**. The launcher shows its keyboard controls and links to Settings.
 
-Data stays in this Firefox profile's local extension storage. There is no sync, export, telemetry or page-content access. Favicons may load from the sites that supplied them. Removing the extension removes its saved data. See the [listing and privacy statement](docs/listing.md).
+Data stays in this Firefox profile's local extension storage. There is no sync, export, telemetry or page-content access. Favicons may load from the sites that supplied them. Removing the extension removes its saved data. See the [distribution and privacy statement](docs/distribution.md).
 
 ## Build and try without signing
 
@@ -36,6 +36,6 @@ For validation, install [Dagger](https://dagger.io) 1.0.0-beta.15 or later and i
 
 ## Release
 
-Follow the [release checks](docs/release.md) and [owner checklist](docs/listing.md#owner-checklist). With AMO API credentials in `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`, run `npm run release minor` for the initial 0.1.0 release, or `npm run release` for a patch (also accepts `major`).
+Follow the [release checks](docs/release.md) and [owner checklist](docs/distribution.md#owner-checklist). With AMO API credentials in `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`, run `npm run release minor` for the initial 0.1.0 release, or `npm run release` for a patch (also accepts `major`).
 
-The script validates with Dagger, bumps the package, lockfile and manifest together, builds, and submits through `web-ext sign --channel=listed` with listing metadata and a rebuildable source archive. An accepted submission awaiting review is success; it retains the new version and downloads no signed file. AMO reviews and signs it later. Install the approved version from AMO and use Firefox's updates thereafter.
+The script validates with Dagger, bumps the package, lockfile and manifest together, builds, and submits through `web-ext sign --channel=unlisted` with reviewer metadata and a rebuildable source archive. It waits up to 15 minutes for signing, downloads the signed `.xpi` into a fresh directory under `web-ext-artifacts/`, and prints its path. If signing times out or submission fails, inspect the version in the AMO Developer Hub before retrying; see [recovery instructions](docs/release.md#submission-and-recovery).

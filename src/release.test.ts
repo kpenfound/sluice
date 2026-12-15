@@ -57,11 +57,16 @@ if (stage === 'package') {
 if (stage === 'submission') {
   const metadata = args[args.indexOf('--amo-metadata') + 1];
   const source = args[args.indexOf('--upload-source-code') + 1];
-  if (!args.includes('--channel=listed') || !args.includes('--approval-timeout=0')) process.exit(2);
+  const artifacts = args[args.indexOf('--artifacts-dir') + 1];
+  if (!args.includes('--channel=unlisted') || !args.includes('--approval-timeout=900000')) process.exit(2);
   JSON.parse(fs.readFileSync(metadata, 'utf8'));
   if (!fs.statSync(source).size) process.exit(3);
-  fs.writeFileSync('submission.json', JSON.stringify({metadata, source}));
-  // AMO accepted the version for review; no signed artifact is downloaded.
+  fs.writeFileSync('submission.json', JSON.stringify({metadata, source, artifacts}));
+  if (['approval', 'download'].includes(process.env.RELEASE_TEST_FAILURE)) process.exit(4);
+  if (process.env.RELEASE_TEST_FAILURE !== 'missing-xpi') {
+    fs.writeFileSync(path.join(artifacts, 'sluice-0.1.0.xpi'),
+      process.env.RELEASE_TEST_FAILURE === 'empty-xpi' ? '' : 'fixture signed extension');
+  }
 }
 `;
   for (const name of ["npm", "npx", "dagger", "tar"]) {
@@ -87,7 +92,7 @@ if (stage === 'submission') {
   return { dir, result, contents, commands };
 }
 
-test.each(["check", "version", "build", "package", "submission"])("release failure at %s restores all version files", async (failure) => {
+test.each(["check", "version", "build", "package", "submission", "approval", "download", "missing-xpi", "empty-xpi"])("release failure at %s restores all version files", async (failure) => {
   const { dir, result, contents, commands } = await fixture(failure);
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain("restored previous version");
@@ -95,6 +100,14 @@ test.each(["check", "version", "build", "package", "submission"])("release failu
   expect(JSON.parse(await readFile(path.join(dir, "gate-versions.json"), "utf8"))).toEqual(Array(3).fill(original));
   if (failure === "check") expect(commands).toEqual([["dagger", "check", "--progress=report"]]);
   if (failure === "package") expect(commands.some((command) => command[0] === "npx")).toBe(false);
+  if (["submission", "approval", "download", "missing-xpi", "empty-xpi"].includes(failure)) {
+    expect(result.stderr).toContain("AMO may already have version 0.1.0");
+    expect(result.stderr).toContain("Inspect it in the Developer Hub before retrying");
+  } else {
+    expect(result.stderr).not.toContain("AMO may already have");
+  }
+  expect(result.stdout).not.toContain("signed for unlisted distribution");
+  expect(result.stdout).not.toContain("old.xpi");
 });
 
 test.each(["missing", "malformed"])("%s metadata fails before validation or version changes", async (metadata) => {
@@ -104,7 +117,7 @@ test.each(["missing", "malformed"])("%s metadata fails before validation or vers
   expect(commands).toEqual([]);
 });
 
-test("release validates before bumping, builds and submits matching source without waiting for approval", async () => {
+test("release validates before bumping, submits matching source unlisted and reports the downloaded signed file", async () => {
   const { dir, result, contents, commands } = await fixture();
   expect(result.status, result.stderr).toBe(0);
   expect(contents.map((value) => JSON.parse(value).version)).toEqual(Array(3).fill("0.1.0"));
@@ -114,16 +127,22 @@ test("release validates before bumping, builds and submits matching source witho
   expect(commands.map((command) => command.slice(0, 2))).toEqual([
     ["dagger", "check"], ["npm", "version"], ["npm", "run"], ["tar", "-czf"], ["npx", "web-ext"],
   ]);
-  expect(commands.at(-1)).toEqual([
-    "npx", "web-ext", "sign", "--channel=listed", "--amo-metadata", "scripts/amo-metadata.json",
-    "--upload-source-code", "web-ext-artifacts/sluice-0.1.0-source.tar.gz", "--approval-timeout=0",
-    "--source-dir", "dist", "--artifacts-dir", "web-ext-artifacts",
-  ]);
-  expect(JSON.parse(await readFile(path.join(dir, "submission.json"), "utf8"))).toEqual({
-    metadata: "scripts/amo-metadata.json", source: "web-ext-artifacts/sluice-0.1.0-source.tar.gz",
+  const submission = JSON.parse(await readFile(path.join(dir, "submission.json"), "utf8"));
+  expect(submission).toEqual({
+    metadata: "scripts/amo-metadata.json",
+    source: path.join(submission.artifacts, "sluice-0.1.0-source.tar.gz"),
+    artifacts: expect.stringMatching(/^web-ext-artifacts\/sluice-0\.1\.0-[^/]+$/),
   });
-  expect(result.stdout).toContain("Version 0.1.0 submitted and awaiting AMO review.");
-  expect(result.stdout).not.toContain("Signed .xpi");
+  expect(commands.at(-1)).toEqual([
+    "npx", "web-ext", "sign", "--channel=unlisted", "--amo-metadata", "scripts/amo-metadata.json",
+    "--upload-source-code", submission.source, "--approval-timeout=900000",
+    "--source-dir", "dist", "--artifacts-dir", submission.artifacts,
+  ]);
+  const signedFile = path.join(submission.artifacts, "sluice-0.1.0.xpi");
+  expect(await readFile(path.join(dir, signedFile), "utf8")).toBe("fixture signed extension");
+  expect(result.stdout).toContain("Version 0.1.0 signed for unlisted distribution.");
+  expect(result.stdout).toContain(`Signed .xpi: ${signedFile}`);
+  expect(result.stdout).toContain("without uninstalling");
   // A stale signing artifact must never be reported as this release's result.
   expect(result.stdout).not.toContain("old.xpi");
 });
@@ -133,7 +152,8 @@ test("source archive contains the working build inputs and bumped versions, excl
   expect(result.status, result.stderr).toBe(0);
   const extracted = path.join(dir, "extracted");
   await mkdir(extracted);
-  const archive = path.join(dir, "web-ext-artifacts/sluice-0.1.0-source.tar.gz");
+  const submission = JSON.parse(await readFile(path.join(dir, "submission.json"), "utf8"));
+  const archive = path.join(dir, submission.source);
   const unpack = spawnSync(tar, ["-xzf", archive, "-C", extracted], { encoding: "utf8" });
   expect(unpack.status, unpack.stderr).toBe(0);
   for (const file of versionFiles) {
@@ -149,8 +169,4 @@ test("source archive contains the working build inputs and bumped versions, excl
   }
   const listing = spawnSync(tar, ["-tzf", archive], { encoding: "utf8" }).stdout;
   expect(listing).not.toMatch(/node_modules|dist\/|web-ext-artifacts|\.env|\.npmrc|secret\.pem|private\.key|amo-upload|\.xpi/);
-});
-
-test("release script contains no unlisted channel", async () => {
-  expect(await readFile(new URL("../scripts/release.mjs", import.meta.url), "utf8")).not.toContain("unlisted");
 });

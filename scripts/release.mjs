@@ -1,6 +1,7 @@
-// Bumps the version and submits for AMO review. Usage: npm run release [patch|minor|major].
+// Bumps the version and signs an unlisted release. Usage: npm run release [patch|minor|major].
 import { execFileSync } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { packageSource } from "./package-source.mjs";
 
 const VALID_KINDS = ["patch", "minor", "major"];
@@ -24,7 +25,7 @@ if (!process.env.WEB_EXT_API_KEY || !process.env.WEB_EXT_API_SECRET) {
   );
 }
 
-// Catch missing or malformed listing material before changing any version file.
+// Catch missing or malformed reviewer metadata before changing any version file.
 JSON.parse(await readFile(METADATA_FILE, "utf8"));
 
 const snapshots = new Map();
@@ -43,6 +44,9 @@ function run(command, args) {
 }
 
 let version;
+let releaseDir;
+let signedFiles;
+let submissionStarted = false;
 try {
   // Validate the exact source being released before changing any version files.
   run("dagger", ["check", "--progress=report"]);
@@ -57,24 +61,41 @@ try {
   await writeFile("src/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
 
   run("npm", ["run", "build"]);
-  const sourcePackage = await packageSource(version, ARTIFACTS_DIR);
+  // Isolate each attempt so an older signed file cannot count as this release's result.
+  await mkdir(ARTIFACTS_DIR, { recursive: true });
+  releaseDir = await mkdtemp(path.join(ARTIFACTS_DIR, `sluice-${version}-`));
+  const sourcePackage = await packageSource(version, releaseDir);
+  submissionStarted = true;
   run("npx", [
     "web-ext",
     "sign",
-    "--channel=listed",
+    "--channel=unlisted",
     "--amo-metadata",
     METADATA_FILE,
     "--upload-source-code",
     sourcePackage,
-    "--approval-timeout=0",
+    "--approval-timeout=900000",
     "--source-dir",
     "dist",
     "--artifacts-dir",
-    ARTIFACTS_DIR,
+    releaseDir,
   ]);
+  signedFiles = (await readdir(releaseDir))
+    .filter((file) => file.endsWith(".xpi"))
+    .map((file) => path.join(releaseDir, file));
+  if (signedFiles.length === 0) throw new Error("No signed .xpi was downloaded.");
+  for (const file of signedFiles) {
+    const info = await stat(file);
+    if (!info.isFile() || info.size === 0) throw new Error(`Signed .xpi is missing or empty: ${file}`);
+  }
 } catch (error) {
   await restoreSnapshots();
+  if (submissionStarted) {
+    console.error(`AMO may already have version ${version}. Inspect it in the Developer Hub before retrying. Keep ${releaseDir} and dist/ for recovery; see docs/release.md.`);
+  }
   fail(`Release failed, restored previous version: ${error.message}`);
 }
 
-console.log(`Version ${version} submitted and awaiting AMO review.`);
+console.log(`Version ${version} signed for unlisted distribution.`);
+for (const file of signedFiles) console.log(`Signed .xpi: ${file}`);
+console.log("Install in Firefox: about:addons → gear menu → Install Add-on From File. Install future versions the same way without uninstalling.");

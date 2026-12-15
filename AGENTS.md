@@ -18,10 +18,10 @@
 | `src/options/` | The options page (buckets, pauses, settings) |
 | `src/lib/` | Code shared by the entry points: the data model, due-time math, URL normalization and the storage module |
 | `scripts/build.mjs` | Bundles each entry point with esbuild and copies the manifest and HTML into `dist/` |
-| `scripts/release.mjs` | Validates, versions, builds and submits a listed AMO release |
+| `scripts/release.mjs` | Validates, versions, builds and downloads an AMO-signed unlisted release |
 | `scripts/package-source.mjs`, `scripts/source-README.md` | Package the release source and its reviewer build instructions |
-| `scripts/amo-metadata.json` | Machine-readable AMO listing metadata sent with each release |
-| `docs/listing.md`, `docs/release.md` | Listing copy, permissions, privacy, owner checklist and release smoke checks |
+| `scripts/amo-metadata.json` | Machine-readable AMO reviewer metadata sent with each release |
+| `docs/distribution.md`, `docs/release.md` | Unlisted distribution, permissions, privacy, owner checklist and release smoke checks |
 | `.dagger/modules/sluice/` | The Dagger module behind `dagger check` |
 
 Each entry point is `src/<name>/index.ts`; pages also have `src/<name>/index.html`, which loads `<name>.js`. A new entry point needs a line in `scripts/build.mjs` and the manifest.

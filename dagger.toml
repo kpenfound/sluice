@@ -5,7 +5,7 @@ source = "dagger.io/sdk/dang"
 module = "dang-sdk"
 
 [modules.sluice]
-entrypoint = true
+main = true
 source = ".dagger/modules/sluice"
 
 [sdks.dang.scopes.".dagger/modules/sluice"]

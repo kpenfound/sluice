@@ -67,10 +67,13 @@ type Sluice {
   """
   Run exactly these repository-relative test files. Vitest treats file
   arguments as substring filters, so each is passed as an absolute path,
-  which can only match itself.
+  which can only match itself. Bound the native worker pools because Dagger
+  can run many Vitest instances in parallel.
   """
   let vitest(ws: Workspace!, files: [String!]!): Void {
     runner(ws)
+      .withEnvVariable("RAYON_NUM_THREADS", "2")
+      .withEnvVariable("TOKIO_WORKER_THREADS", "2")
       .withExec(["node_modules/.bin/vitest", "run"] + files.map { file => "/src/" + file })
       .sync
     null

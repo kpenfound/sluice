@@ -35,7 +35,7 @@ Each entry point is `src/<name>/index.ts`; pages also have `src/<name>/index.htm
 
 ## Validation
 
-- Run every check before declaring a change complete:
+- Use the Dagger v1.0.0 CLI and engine. Run every check before declaring a change complete:
 
   ```sh
   dagger check --progress=report
@@ -43,15 +43,19 @@ Each entry point is `src/<name>/index.ts`; pages also have `src/<name>/index.htm
 
   This runs the unit tests, `tsc --noEmit` and `web-ext lint` on the built extension, each in a container with dependencies installed from `package-lock.json`.
 - Unit tests are `*.test.ts` files beside the code they test, under `src/`. Vitest runs them in Node; there is no browser. Pass the `browser` API into code under test, or fake it, rather than reaching for a global.
-- Each test file is a collection item. Select test files while iterating:
+- Each test file is a collection item. List the expanded links and pass the one for your file back to `dagger check` in quotes.
 
   ```sh
-  dagger check --progress=report --sluice-test=src/lib/normalize.test.ts
-  dagger check --progress=report --check test          # every test file
-  dagger list checks --all -f=link                     # every check's link
+  dagger check -la --format=link
+  dagger check 'dag://#SluiceTest.test&sluice-test=src/lib/normalize.test.ts' --progress=report
   ```
 
-  `--progress=report` names a failing check by its link; pass the link back to `dagger check`, quoted, to rerun exactly that check.
+  Filter the collection by file path, or run all test files in one Vitest invocation.
+
+  ```sh
+  dagger check SluiceTest.test --sluice-test=src/lib/normalize.test.ts --progress=report
+  dagger check Sluice.tests.test --progress=report
+  ```
 - `npm test`, `npm run typecheck` and `npm run lint` run the same tools on the host and are fine for quick iteration, but `dagger check` is the gate.
 - Add meaningful tests for changed behavior and regressions, especially due-time math with pauses, URL normalization rules, uniqueness on add, and wash and auto-close decisions.
 - Report the checks actually run and their results. If validation is blocked, state the exact blocker; do not report success.

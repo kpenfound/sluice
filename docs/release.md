@@ -23,7 +23,7 @@ permanent add-on ID `sluice@kylepenfound.com`. No public listing, screenshots or
 public support contact are needed. `scripts/amo-metadata.json` supplies the MIT
 license and reviewer build instructions.
 
-Use Node 24/npm 11, Dagger with its container engine, and the platform's `tar`
+Use Node 24/npm 11, the Dagger v1.0.0 CLI and engine, and the platform's `tar`
 tool. Set the AMO JWT issuer in `WEB_EXT_API_KEY` and JWT secret in
 `WEB_EXT_API_SECRET` in the terminal used for release. Keep credentials out of
 files and shell history; for zsh, prompt for them:

@@ -32,7 +32,7 @@ npm run watch      # rebuild on change
 
 Alternatively, open **about:debugging → This Firefox → Load Temporary Add-on** and select `dist/manifest.json`. No signing or AMO credentials are needed. A temporary add-on lasts until Firefox restarts.
 
-For validation, install [Dagger](https://dagger.io) 1.0.0-beta.15 or later and its container engine, then run `dagger check --progress=report` for unit tests, type checking and AMO lint. See [AGENTS.md](AGENTS.md) for contribution rules.
+Use the Dagger v1.0.0 CLI and engine. Run `dagger check --progress=report` for unit tests, type checking and AMO lint. Use `dagger check -la --format=link` to list individual check links, then pass a quoted link to `dagger check` to rerun it. See [AGENTS.md](AGENTS.md#validation) for focused test commands.
 
 Development tooling's security overrides and compatibility checks are documented in [docs/dependencies.md](docs/dependencies.md).
 
